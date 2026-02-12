@@ -64,9 +64,9 @@ text-gen -v
 ### Providers
 
 ```bash
-text-gen openai --model <id> [options]
-text-gen gemini --model <id> [options]
-text-gen claude --model <id> [options]
+text-gen openai [options]
+text-gen gemini [options]
+text-gen claude [options]
 ```
 
 Provider help:
@@ -81,7 +81,7 @@ text-gen claude --help
 
 All provider commands support:
 
-- `--model <id>`: required model identifier
+- `--model <id>`: optional model identifier (defaults shown below)
 - `--temperature <number>`: sampling temperature (validated to `0..2`)
 - `--max-tokens <integer>`: max output tokens (integer, validated `>0`)
 - `--top-p <number>`: nucleus sampling (validated to `0..1`)
@@ -96,7 +96,10 @@ All provider commands support:
 
 Rules:
 
-- `--model` is required.
+- If omitted, `--model` defaults to:
+  - `openai`: `gpt-5.2-chat-latest`
+  - `gemini`: `gemini-pro-latest`
+  - `claude`: `claude-sonnet-4-20250514`
 - `--var` can be repeated; most other flags can only appear once.
 - You cannot combine `--system` with `--system-file`.
 - You cannot combine `--user` with `--user-file`.
@@ -273,7 +276,7 @@ Add all required `--var key=value` entries.
 
 Examples:
 
-- Missing model: `Missing required option --model <id>.`
+- Empty model value still fails, e.g. `--model` without a value.
 - Bad number: `Invalid --temperature value "nan". Expected a number.`
 - Bad integer: `Invalid --max-tokens value "12.5". Expected an integer.`
 - Range checks: `temperature` must be `0..2`, `topP` must be `0..1`, and `maxTokens` must be `>0`.

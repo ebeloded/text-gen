@@ -18,7 +18,7 @@ describe("parseCliArgs", () => {
 
     expect(result.kind).toBe("help");
     if (result.kind === "help") {
-      expect(result.usage).toContain("Usage: text-gen openai --model <id> [options]");
+      expect(result.usage).toContain("Usage: text-gen openai [options]");
     }
   });
 
@@ -27,7 +27,7 @@ describe("parseCliArgs", () => {
     expect(() => parseCliArgs(["gemini", "--bogus"])).toThrow(
       'Unknown option "--bogus" for command "gemini".',
     );
-    expect(() => parseCliArgs(["gemini", "--bogus"])).toThrow("Usage: text-gen gemini --model <id> [options]");
+    expect(() => parseCliArgs(["gemini", "--bogus"])).toThrow("Usage: text-gen gemini [options]");
   });
 
   test("shows global usage for unknown global flag", () => {
@@ -38,7 +38,7 @@ describe("parseCliArgs", () => {
 
   test("fails with command usage when required flag value is missing", () => {
     expect(() => parseCliArgs(["openai", "--model"])).toThrow('Missing value for --model.');
-    expect(() => parseCliArgs(["openai", "--model"])).toThrow("Usage: text-gen openai --model <id> [options]");
+    expect(() => parseCliArgs(["openai", "--model"])).toThrow("Usage: text-gen openai [options]");
   });
 
   test("fails when inline flag value is empty", () => {
@@ -78,7 +78,7 @@ describe("parseCliArgs", () => {
       'Unexpected argument "extra" for command "claude".',
     );
     expect(() => parseCliArgs(["claude", "--model", "claude-3-7-sonnet", "extra"])).toThrow(
-      "Usage: text-gen claude --model <id> [options]",
+      "Usage: text-gen claude [options]",
     );
   });
 });

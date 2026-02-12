@@ -1,6 +1,7 @@
 import type { CoreGenerateRequest } from "../core";
 import { CliInputError } from "./errors";
 import type { ParsedCommandOptions } from "./parse";
+import { DEFAULT_MODEL_BY_PROVIDER } from "./default-models";
 import { findUnresolvedVariables, interpolateTemplate, parseVarPair } from "./template";
 
 export interface RequestResolvers {
@@ -96,10 +97,7 @@ export async function buildGenerateRequest(
   options: ParsedCommandOptions,
   resolvers: RequestResolvers,
 ): Promise<CoreGenerateRequest> {
-  const model = toNonEmpty(options.model);
-  if (!model) {
-    throw new CliInputError("Missing required option --model <id>.");
-  }
+  const model = toNonEmpty(options.model) ?? DEFAULT_MODEL_BY_PROVIDER[provider];
 
   const systemRaw = await resolvePromptField("system", options.system, options.systemFile, resolvers.readFile);
   let userRaw = await resolvePromptField("user", options.user, options.userFile, resolvers.readFile);

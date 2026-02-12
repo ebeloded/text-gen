@@ -1,4 +1,5 @@
 import { providerNames, type ProviderName } from "../shared";
+import { DEFAULT_MODEL_BY_PROVIDER } from "./default-models";
 
 const providerList = providerNames.join("|");
 
@@ -18,11 +19,12 @@ export function globalHelpText(): string {
 }
 
 export function commandHelpText(provider: ProviderName): string {
+  const defaultModel = DEFAULT_MODEL_BY_PROVIDER[provider];
   return [
-    `Usage: text-gen ${provider} --model <id> [options]`,
+    `Usage: text-gen ${provider} [options]`,
     "",
     "Common options:",
-    "  --model <id>               Model identifier (required)",
+    `  --model <id>               Model identifier (default: ${defaultModel})`,
     "  --temperature <number>     Sampling temperature (0..2)",
     "  --max-tokens <integer>     Maximum output tokens",
     "  --top-p <number>           Nucleus sampling (0..1)",

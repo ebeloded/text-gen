@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { CliInputError } from "../../src/cli/errors";
+import { DEFAULT_MODEL_BY_PROVIDER } from "../../src/cli/default-models";
 import { buildGenerateRequest } from "../../src/cli/request";
 
 describe("buildGenerateRequest", () => {
@@ -23,21 +24,21 @@ describe("buildGenerateRequest", () => {
     ).rejects.toBeInstanceOf(CliInputError);
   });
 
-  test("fails when --model is missing", async () => {
-    await expect(
-      buildGenerateRequest(
-        "openai",
-        {
-          user: "hello",
-          vars: [],
-          json: false,
-        },
-        {
-          readFile: async () => "unused",
-          readStdin: async () => "",
-        },
-      ),
-    ).rejects.toThrow("Missing required option --model <id>.");
+  test("uses provider default model when --model is missing", async () => {
+    const request = await buildGenerateRequest(
+      "openai",
+      {
+        user: "hello",
+        vars: [],
+        json: false,
+      },
+      {
+        readFile: async () => "unused",
+        readStdin: async () => "",
+      },
+    );
+
+    expect(request.options.model).toBe(DEFAULT_MODEL_BY_PROVIDER.openai);
   });
 
   test("uses stdin fallback for user prompt and interpolates template variables", async () => {
