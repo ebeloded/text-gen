@@ -1,0 +1,24 @@
+{
+  "name": "text-gen",
+  "version": "0.1.0",
+  "description": "Production-grade Bun + TypeScript CLI scaffold",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "text-gen": "./dist/index.js"
+  },
+  "scripts": {
+    "dev": "bun run src/index.ts",
+    "build": "bun build src/index.ts --outdir dist --target bun",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "check": "bun run typecheck && bun run test"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.7.3"
+  },
+  "engines": {
+    "bun": ">=1.1.0"
+  }
+}
