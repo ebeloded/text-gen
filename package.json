@@ -1,11 +1,11 @@
 {
-  "name": "text-gen",
+  "name": "text-gen-cli",
   "version": "0.1.0",
   "description": "Production-grade Bun + TypeScript CLI scaffold",
   "type": "module",
   "private": false,
   "bin": {
-    "text-gen": "./dist/index.js"
+    "text-gen": "dist/index.js"
   },
   "files": [
     "dist",
