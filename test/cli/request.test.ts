@@ -23,6 +23,23 @@ describe("buildGenerateRequest", () => {
     ).rejects.toBeInstanceOf(CliInputError);
   });
 
+  test("fails when --model is missing", async () => {
+    await expect(
+      buildGenerateRequest(
+        "openai",
+        {
+          user: "hello",
+          vars: [],
+          json: false,
+        },
+        {
+          readFile: async () => "unused",
+          readStdin: async () => "",
+        },
+      ),
+    ).rejects.toThrow("Missing required option --model <id>.");
+  });
+
   test("uses stdin fallback for user prompt and interpolates template variables", async () => {
     const request = await buildGenerateRequest(
       "claude",
@@ -48,6 +65,105 @@ describe("buildGenerateRequest", () => {
         model: "claude-3-7-sonnet",
       },
     });
+  });
+
+  test("fails when stdin fallback is empty", async () => {
+    await expect(
+      buildGenerateRequest(
+        "openai",
+        {
+          model: "gpt-4o-mini",
+          vars: [],
+          json: false,
+        },
+        {
+          readFile: async () => "unused",
+          readStdin: async () => "   ",
+        },
+      ),
+    ).rejects.toThrow("Missing user prompt.");
+  });
+
+  test("reads user prompt from file and does not consume stdin fallback", async () => {
+    let stdinReads = 0;
+    const request = await buildGenerateRequest(
+      "gemini",
+      {
+        model: "gemini-2.5-flash",
+        userFile: "user.txt",
+        vars: [],
+        json: false,
+      },
+      {
+        readFile: async (path) => {
+          expect(path).toBe("user.txt");
+          return "from file";
+        },
+        readStdin: async () => {
+          stdinReads += 1;
+          return "from stdin";
+        },
+      },
+    );
+
+    expect(stdinReads).toBe(0);
+    expect(request.prompt.user).toBe("from file");
+  });
+
+  test("surfaces file read failures with field-specific context", async () => {
+    await expect(
+      buildGenerateRequest(
+        "claude",
+        {
+          model: "claude-3-7-sonnet",
+          userFile: "missing.txt",
+          vars: [],
+          json: false,
+        },
+        {
+          readFile: async () => {
+            throw new Error("ENOENT");
+          },
+          readStdin: async () => "",
+        },
+      ),
+    ).rejects.toThrow('Failed to read user prompt file "missing.txt": ENOENT');
+  });
+
+  test("validates numeric flags and rejects invalid values", async () => {
+    await expect(
+      buildGenerateRequest(
+        "openai",
+        {
+          model: "gpt-4o-mini",
+          user: "hello",
+          temperature: "nan",
+          vars: [],
+          json: false,
+        },
+        {
+          readFile: async () => "unused",
+          readStdin: async () => "",
+        },
+      ),
+    ).rejects.toThrow('Invalid --temperature value "nan". Expected a number.');
+
+    await expect(
+      buildGenerateRequest(
+        "openai",
+        {
+          model: "gpt-4o-mini",
+          user: "hello",
+          maxTokens: "12.5",
+          vars: [],
+          json: false,
+        },
+        {
+          readFile: async () => "unused",
+          readStdin: async () => "",
+        },
+      ),
+    ).rejects.toThrow('Invalid --max-tokens value "12.5". Expected an integer.');
   });
 
   test("fails with actionable error when unresolved template variables remain", async () => {

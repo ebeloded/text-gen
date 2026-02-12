@@ -120,4 +120,25 @@ describe("TextGenerationOrchestrator", () => {
       raw: null,
     });
   });
+
+  test("propagates provider runtime errors", async () => {
+    const adapter: TextGenerationProvider = {
+      name: "openai",
+      generate: async () => {
+        throw new Error("provider timeout");
+      },
+    };
+    const providerRegistry: ProviderRegistry = {
+      get: () => adapter,
+    };
+    const orchestrator = new TextGenerationOrchestrator({ providerRegistry });
+
+    await expect(
+      orchestrator.generate({
+        provider: "openai",
+        prompt: { user: "hello" },
+        options: { model: "gpt-4o-mini" },
+      }),
+    ).rejects.toThrow("provider timeout");
+  });
 });

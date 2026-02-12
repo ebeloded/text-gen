@@ -49,4 +49,112 @@ describe("runCli", () => {
       finish_reason: "stop",
     });
   });
+
+  test("prints plain text mode output when --json is not set", async () => {
+    const stdout: string[] = [];
+
+    await runCli(
+      ["gemini", "--model", "gemini-2.5-flash", "--user", "hi"],
+      {
+        orchestrator: {
+          generate: async () => ({
+            provider: "gemini",
+            model: "gemini-2.5-flash",
+            text: "Plain response",
+            usage: null,
+            finishReason: null,
+            raw: null,
+          }),
+        },
+        readFile: async () => "",
+        readStdin: async () => "",
+        writeFile: async () => {
+          throw new Error("writeFile should not be called");
+        },
+        writeStdout: (content) => stdout.push(content),
+      },
+    );
+
+    expect(stdout).toEqual(["Plain response"]);
+  });
+
+  test("dispatches parsed provider and request shape to orchestrator", async () => {
+    const calls: unknown[] = [];
+
+    await runCli(
+      ["claude", "--model", "claude-3-7-sonnet", "--system", "sys", "--user", "hello", "--temperature", "0.2"],
+      {
+        orchestrator: {
+          generate: async (request) => {
+            calls.push(request);
+            return {
+              provider: "claude",
+              model: "claude-3-7-sonnet",
+              text: "ok",
+              usage: null,
+              finishReason: null,
+              raw: null,
+            };
+          },
+        },
+        readFile: async () => "",
+        readStdin: async () => "",
+        writeStdout: () => {},
+      },
+    );
+
+    expect(calls).toEqual([
+      {
+        provider: "claude",
+        prompt: { system: "sys", user: "hello" },
+        options: { model: "claude-3-7-sonnet", temperature: 0.2 },
+      },
+    ]);
+  });
+
+  test("propagates usage errors with command-specific usage text", async () => {
+    await expect(
+      runCli(["openai", "--unknown"], {
+        writeStdout: () => {},
+      }),
+    ).rejects.toThrow('Unknown option "--unknown" for command "openai".');
+  });
+
+  test("propagates runtime failures from orchestrator", async () => {
+    await expect(
+      runCli(["openai", "--model", "gpt-4o-mini", "--user", "hi"], {
+        orchestrator: {
+          generate: async () => {
+            throw new Error("provider offline");
+          },
+        },
+        readFile: async () => "",
+        readStdin: async () => "",
+        writeStdout: () => {},
+      }),
+    ).rejects.toThrow("provider offline");
+  });
+
+  test("propagates output file write failures", async () => {
+    await expect(
+      runCli(["openai", "--model", "gpt-4o-mini", "--user", "hi", "--output", "out.txt"], {
+        orchestrator: {
+          generate: async () => ({
+            provider: "openai",
+            model: "gpt-4o-mini",
+            text: "text",
+            usage: null,
+            finishReason: null,
+            raw: null,
+          }),
+        },
+        readFile: async () => "",
+        readStdin: async () => "",
+        writeFile: async () => {
+          throw new Error("disk full");
+        },
+        writeStdout: () => {},
+      }),
+    ).rejects.toThrow("disk full");
+  });
 });
