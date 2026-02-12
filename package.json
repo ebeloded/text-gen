@@ -3,13 +3,21 @@
   "version": "0.1.0",
   "description": "Production-grade Bun + TypeScript CLI scaffold",
   "type": "module",
-  "private": true,
+  "private": false,
   "bin": {
     "text-gen": "./dist/index.js"
   },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "dev": "bun run src/index.ts",
-    "build": "bun build src/index.ts --outdir dist --target bun",
+    "build": "bun build src/index.ts --outdir dist --target bun --packages external",
+    "prepack": "bun run check && bun run build",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "check": "bun run typecheck && bun run test"
