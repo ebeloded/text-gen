@@ -14,6 +14,35 @@ export interface UsageLike {
   totalTokens?: number;
 }
 
+function toNonNegativeInt(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    return undefined;
+  }
+
+  return value;
+}
+
+export function normalizeUsageForSchema(usage: unknown): UsageLike | undefined {
+  if (!usage || typeof usage !== "object") {
+    return undefined;
+  }
+
+  const raw = usage as Record<string, unknown>;
+  const inputTokens = toNonNegativeInt(raw.inputTokens ?? raw.promptTokens);
+  const outputTokens = toNonNegativeInt(raw.outputTokens ?? raw.completionTokens);
+  const totalTokens = toNonNegativeInt(raw.totalTokens);
+
+  if (inputTokens === undefined && outputTokens === undefined && totalTokens === undefined) {
+    return undefined;
+  }
+
+  return {
+    ...(inputTokens !== undefined ? { inputTokens } : {}),
+    ...(outputTokens !== undefined ? { outputTokens } : {}),
+    ...(totalTokens !== undefined ? { totalTokens } : {}),
+  };
+}
+
 export interface GenerateTextResultLike {
   text: string;
   usage?: UsageLike;

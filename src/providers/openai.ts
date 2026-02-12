@@ -9,6 +9,7 @@ import {
 import {
   type CreateModelFn,
   type GenerateTextFn,
+  normalizeUsageForSchema,
   type ProviderAdapterConfig,
   resolveEnvVar,
   type ProviderGenerateInput,
@@ -57,7 +58,7 @@ export class OpenAIProviderAdapter implements TextGenerationProvider {
     const normalized: NormalizedProviderOutput = {
       text: text && text.length > 0 ? text : "[empty response]",
       finishReason: response.finishReason,
-      usage: response.usage,
+      usage: normalizeUsageForSchema(response.usage),
       raw: response,
     };
 

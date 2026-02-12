@@ -66,4 +66,24 @@ describe("GeminiProviderAdapter", () => {
       },
     ]);
   });
+
+  test("maps provider usage keys promptTokens/completionTokens to shared usage shape", async () => {
+    const adapter = new GeminiProviderAdapter({
+      env: { GEMINI_API_KEY: "test-key" },
+      createModel: () => ({ id: "gemini-model" }) as never,
+      generateText: async () =>
+        ({
+          text: "mapped usage",
+          finishReason: "stop",
+          usage: { promptTokens: 8, completionTokens: 176, totalTokens: 184 },
+        }) as never,
+    });
+
+    const result = await adapter.generate({
+      prompt: { user: "Say hi" },
+      options: { model: "gemini-2.5-flash" },
+    });
+
+    expect(result.usage).toEqual({ inputTokens: 8, outputTokens: 176, totalTokens: 184 });
+  });
 });
