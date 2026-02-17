@@ -14,11 +14,12 @@ const knownFlags = new Set([
   "--system-file",
   "--user-file",
   "--var",
+  "--image",
   "--json",
   "--output",
 ]);
 
-const repeatableFlags = new Set(["--var"]);
+const repeatableFlags = new Set(["--var", "--image"]);
 
 const valueFlags = new Set([
   "--model",
@@ -30,6 +31,7 @@ const valueFlags = new Set([
   "--system-file",
   "--user-file",
   "--var",
+  "--image",
   "--output",
 ]);
 
@@ -45,6 +47,7 @@ export interface ParsedCommandOptions {
   systemFile?: string;
   userFile?: string;
   vars: string[];
+  images?: string[];
   json: boolean;
   output?: string;
 }
@@ -185,6 +188,10 @@ export function parseCliArgs(args: string[]): ParsedCli {
         break;
       case "--var":
         options.vars.push(value);
+        break;
+      case "--image":
+        if (!options.images) options.images = [];
+        options.images.push(value);
         break;
       case "--output":
         options.output = value;

@@ -32,6 +32,7 @@ export function commandHelpText(provider: ProviderName): string {
     "  --user <text>              User prompt text",
     "  --system-file <path>       Read system prompt from file",
     "  --user-file <path>         Read user prompt from file",
+    "  --image <path|url>         Image input (repeatable, local file or URL)",
     "  --var <key=value>          Template variable (repeatable)",
     "  --json                     Print JSON result payload",
     "  --output <path>            Write generated text to file",

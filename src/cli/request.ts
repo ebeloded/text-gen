@@ -1,4 +1,5 @@
 import type { CoreGenerateRequest } from "../core";
+import type { ImageSource } from "../shared";
 import { CliInputError } from "./errors";
 import type { ParsedCommandOptions } from "./parse";
 import { DEFAULT_MODEL_BY_PROVIDER } from "./default-models";
@@ -6,7 +7,25 @@ import { findUnresolvedVariables, interpolateTemplate, parseVarPair } from "./te
 
 export interface RequestResolvers {
   readFile(path: string): Promise<string>;
+  readBinaryFile?(path: string): Promise<Uint8Array<ArrayBuffer>>;
   readStdin(): Promise<string>;
+}
+
+function isUrl(value: string): boolean {
+  return value.startsWith("http://") || value.startsWith("https://");
+}
+
+function getMimeType(filePath: string): string {
+  const ext = filePath.split(".").pop()?.toLowerCase() ?? "";
+  const mimeTypes: Record<string, string> = {
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    gif: "image/gif",
+    webp: "image/webp",
+    bmp: "image/bmp",
+  };
+  return mimeTypes[ext] ?? "application/octet-stream";
 }
 
 async function resolvePromptField(
@@ -123,11 +142,32 @@ export async function buildGenerateRequest(
     validateNoUnresolved("system", system);
   }
 
+  const rawImages = options.images ?? [];
+  const images: ImageSource[] = [];
+  for (const img of rawImages) {
+    if (isUrl(img)) {
+      images.push({ type: "url", url: img });
+    } else {
+      if (!resolvers.readBinaryFile) {
+        throw new CliInputError("Image file reading is not supported in this context.");
+      }
+      let data: Uint8Array<ArrayBuffer>;
+      try {
+        data = await resolvers.readBinaryFile(img);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        throw new CliInputError(`Failed to read image file "${img}": ${message}`);
+      }
+      images.push({ type: "file", data, mimeType: getMimeType(img) });
+    }
+  }
+
   return {
     provider,
     prompt: {
       user,
       ...(system ? { system } : {}),
+      ...(images.length > 0 ? { images } : {}),
     },
     options: {
       model,

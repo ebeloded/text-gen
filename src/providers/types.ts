@@ -1,5 +1,5 @@
 import type { GenerateTextInput, NormalizedProviderOutput, ProviderName } from "../shared";
-import type { LanguageModel } from "ai";
+import type { CoreMessage, LanguageModel } from "ai";
 
 export type ProviderGenerateInput = Omit<GenerateTextInput, "provider">;
 
@@ -49,14 +49,13 @@ export interface GenerateTextResultLike {
   finishReason?: string;
 }
 
-export interface GenerateTextCall {
+export type GenerateTextCall = {
   model: LanguageModel;
   system?: string;
-  prompt: string;
   temperature?: number;
   maxTokens?: number;
   topP?: number;
-}
+} & ({ prompt: string; messages?: never } | { messages: CoreMessage[]; prompt?: never });
 
 export type GenerateTextFn = (input: GenerateTextCall) => Promise<GenerateTextResultLike>;
 

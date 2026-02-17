@@ -1,4 +1,5 @@
 import { generateText as generateTextSdk } from "ai";
+import type { ImagePart, TextPart } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
 
 import {
@@ -41,9 +42,12 @@ export class OpenAIProviderAdapter implements TextGenerationProvider {
 
   async generate(input: ProviderGenerateInput): Promise<NormalizedProviderOutput> {
     const validatedInput = validateGenerateTextInput({ provider: this.name, ...input });
-    const response = await this.generateText({
+
+    const images = validatedInput.prompt.images;
+    const hasImages = images && images.length > 0;
+
+    const callBase = {
       model: this.createModel(validatedInput.options.model, this.apiKey),
-      prompt: validatedInput.prompt.user,
       ...(validatedInput.prompt.system ? { system: validatedInput.prompt.system } : {}),
       ...(validatedInput.options.temperature !== undefined
         ? { temperature: validatedInput.options.temperature }
@@ -52,7 +56,28 @@ export class OpenAIProviderAdapter implements TextGenerationProvider {
         ? { maxTokens: validatedInput.options.maxTokens }
         : {}),
       ...(validatedInput.options.topP !== undefined ? { topP: validatedInput.options.topP } : {}),
-    });
+    };
+
+    const response = await this.generateText(
+      hasImages
+        ? {
+            ...callBase,
+            messages: [
+              {
+                role: "user" as const,
+                content: [
+                  { type: "text" as const, text: validatedInput.prompt.user } satisfies TextPart,
+                  ...images.map((img) =>
+                    img.type === "url"
+                      ? ({ type: "image", image: new URL(img.url) } satisfies ImagePart)
+                      : ({ type: "image", image: img.data, mimeType: img.mimeType } satisfies ImagePart),
+                  ),
+                ],
+              },
+            ],
+          }
+        : { ...callBase, prompt: validatedInput.prompt.user },
+    );
     const text = response.text?.trim();
 
     const normalized: NormalizedProviderOutput = {

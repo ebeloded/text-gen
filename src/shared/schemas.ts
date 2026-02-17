@@ -27,10 +27,16 @@ export const generationOptionsSchema = z
   })
   .strict();
 
+export const imageSourceSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("url"), url: nonEmptyText }),
+  z.object({ type: z.literal("file"), data: z.instanceof(Uint8Array), mimeType: nonEmptyText }),
+]);
+
 export const promptSourceSchema = z
   .object({
     system: nonEmptyText.optional(),
     user: nonEmptyText,
+    images: z.array(imageSourceSchema).optional(),
   })
   .strict();
 
@@ -61,6 +67,7 @@ export const normalizedProviderOutputSchema = z
 
 export type ProviderName = z.infer<typeof providerNameSchema>;
 export type GenerationOptions = z.infer<typeof generationOptionsSchema>;
+export type ImageSource = z.infer<typeof imageSourceSchema>;
 export type PromptSource = z.infer<typeof promptSourceSchema>;
 export type GenerateTextInput = z.infer<typeof generateTextInputSchema>;
 export type Usage = z.infer<typeof usageSchema>;
