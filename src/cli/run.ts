@@ -1,5 +1,7 @@
 import { TextGenerationOrchestrator, formatVersion } from "../core";
+import { createDefaultProviderRegistry } from "../core/provider-registry";
 import { readBinaryFile, readStdinText, writeTextFile } from "./io";
+import { loadEnvFromConfig, type ReadFileFn } from "./config";
 import { parseCliArgs } from "./parse";
 import { buildGenerateRequest } from "./request";
 
@@ -9,6 +11,7 @@ export interface RunCliDependencies {
   readStdin?: () => Promise<string>;
   writeFile?: (path: string, content: string) => Promise<void>;
   writeStdout?: (content: string) => void;
+  readConfigFile?: ReadFileFn;
 }
 
 export async function runCli(args: string[], dependencies: RunCliDependencies = {}): Promise<void> {
@@ -28,7 +31,13 @@ export async function runCli(args: string[], dependencies: RunCliDependencies = 
   const readBinaryFileFn = dependencies.readBinaryFile ?? readBinaryFile;
   const readStdin = dependencies.readStdin ?? readStdinText;
   const writeFile = dependencies.writeFile ?? writeTextFile;
-  const orchestrator = dependencies.orchestrator ?? new TextGenerationOrchestrator();
+  let orchestrator = dependencies.orchestrator;
+  if (!orchestrator) {
+    const env = await loadEnvFromConfig(dependencies.readConfigFile);
+    orchestrator = new TextGenerationOrchestrator({
+      providerRegistry: createDefaultProviderRegistry(env),
+    });
+  }
   const request = await buildGenerateRequest(parsed.provider, parsed.options, {
     readBinaryFile: readBinaryFileFn,
     readStdin,

@@ -30,10 +30,10 @@ export class DefaultProviderRegistry implements ProviderRegistry {
   }
 }
 
-export function createDefaultProviderRegistry(): ProviderRegistry {
+export function createDefaultProviderRegistry(env?: Record<string, string | undefined>): ProviderRegistry {
   return new DefaultProviderRegistry({
-    openai: () => new OpenAIProviderAdapter(),
-    gemini: () => new GeminiProviderAdapter(),
-    claude: () => new ClaudeProviderAdapter(),
+    openai: () => new OpenAIProviderAdapter({ env }),
+    gemini: () => new GeminiProviderAdapter({ env }),
+    claude: () => new ClaudeProviderAdapter({ env }),
   });
 }
