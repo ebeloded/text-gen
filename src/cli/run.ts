@@ -1,11 +1,10 @@
 import { TextGenerationOrchestrator, formatVersion } from "../core";
-import { readBinaryFile, readStdinText, readTextFile, writeTextFile } from "./io";
+import { readBinaryFile, readStdinText, writeTextFile } from "./io";
 import { parseCliArgs } from "./parse";
 import { buildGenerateRequest } from "./request";
 
 export interface RunCliDependencies {
   orchestrator?: Pick<TextGenerationOrchestrator, "generate">;
-  readFile?: (path: string) => Promise<string>;
   readBinaryFile?: (path: string) => Promise<Uint8Array<ArrayBuffer>>;
   readStdin?: () => Promise<string>;
   writeFile?: (path: string, content: string) => Promise<void>;
@@ -26,13 +25,11 @@ export async function runCli(args: string[], dependencies: RunCliDependencies = 
     return;
   }
 
-  const readFile = dependencies.readFile ?? readTextFile;
   const readBinaryFileFn = dependencies.readBinaryFile ?? readBinaryFile;
   const readStdin = dependencies.readStdin ?? readStdinText;
   const writeFile = dependencies.writeFile ?? writeTextFile;
   const orchestrator = dependencies.orchestrator ?? new TextGenerationOrchestrator();
   const request = await buildGenerateRequest(parsed.provider, parsed.options, {
-    readFile,
     readBinaryFile: readBinaryFileFn,
     readStdin,
   });

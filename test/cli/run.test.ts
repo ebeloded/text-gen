@@ -12,7 +12,7 @@ describe("runCli", () => {
         "openai",
         "--model",
         "gpt-4o-mini",
-        "--user",
+        "--prompt",
         "hi",
         "--json",
         "--output",
@@ -29,7 +29,6 @@ describe("runCli", () => {
             raw: null,
           }),
         },
-        readFile: async () => "",
         readStdin: async () => "",
         writeFile: async (path, content) => {
           fileWrites.push({ path, content });
@@ -54,7 +53,7 @@ describe("runCli", () => {
     const stdout: string[] = [];
 
     await runCli(
-      ["gemini", "--model", "gemini-2.5-flash", "--user", "hi"],
+      ["gemini", "--model", "gemini-2.5-flash", "--prompt", "hi"],
       {
         orchestrator: {
           generate: async () => ({
@@ -66,7 +65,6 @@ describe("runCli", () => {
             raw: null,
           }),
         },
-        readFile: async () => "",
         readStdin: async () => "",
         writeFile: async () => {
           throw new Error("writeFile should not be called");
@@ -82,7 +80,7 @@ describe("runCli", () => {
     const calls: unknown[] = [];
 
     await runCli(
-      ["claude", "--model", "claude-3-7-sonnet", "--system", "sys", "--user", "hello", "--temperature", "0.2"],
+      ["claude", "--model", "claude-3-7-sonnet", "--system", "sys", "--prompt", "hello", "--temperature", "0.2"],
       {
         orchestrator: {
           generate: async (request) => {
@@ -97,7 +95,6 @@ describe("runCli", () => {
             };
           },
         },
-        readFile: async () => "",
         readStdin: async () => "",
         writeStdout: () => {},
       },
@@ -112,6 +109,33 @@ describe("runCli", () => {
     ]);
   });
 
+  test("accepts positional argument as prompt", async () => {
+    const calls: unknown[] = [];
+
+    await runCli(
+      ["claude", "say hello"],
+      {
+        orchestrator: {
+          generate: async (request) => {
+            calls.push(request);
+            return {
+              provider: "claude",
+              model: "claude-sonnet-4-20250514",
+              text: "hi",
+              usage: null,
+              finishReason: null,
+              raw: null,
+            };
+          },
+        },
+        readStdin: async () => "",
+        writeStdout: () => {},
+      },
+    );
+
+    expect((calls[0] as { prompt: { user: string } }).prompt.user).toBe("say hello");
+  });
+
   test("propagates usage errors with command-specific usage text", async () => {
     await expect(
       runCli(["openai", "--unknown"], {
@@ -122,13 +146,12 @@ describe("runCli", () => {
 
   test("propagates runtime failures from orchestrator", async () => {
     await expect(
-      runCli(["openai", "--model", "gpt-4o-mini", "--user", "hi"], {
+      runCli(["openai", "--model", "gpt-4o-mini", "--prompt", "hi"], {
         orchestrator: {
           generate: async () => {
             throw new Error("provider offline");
           },
         },
-        readFile: async () => "",
         readStdin: async () => "",
         writeStdout: () => {},
       }),
@@ -137,7 +160,7 @@ describe("runCli", () => {
 
   test("propagates output file write failures", async () => {
     await expect(
-      runCli(["openai", "--model", "gpt-4o-mini", "--user", "hi", "--output", "out.txt"], {
+      runCli(["openai", "--model", "gpt-4o-mini", "--prompt", "hi", "--output", "out.txt"], {
         orchestrator: {
           generate: async () => ({
             provider: "openai",
@@ -148,7 +171,6 @@ describe("runCli", () => {
             raw: null,
           }),
         },
-        readFile: async () => "",
         readStdin: async () => "",
         writeFile: async () => {
           throw new Error("disk full");

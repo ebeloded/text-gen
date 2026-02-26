@@ -2,17 +2,21 @@ import { providerNames, validateProviderName, type ProviderName } from "../share
 import { CliUsageError } from "./errors";
 import { commandHelpText, globalHelpText } from "./help";
 
+// Short aliases mapped to their canonical long-form flags
+const flagAliases: Record<string, string> = {
+  "-m": "--model",
+  "-s": "--system",
+  "-p": "--prompt",
+};
+
 const knownFlags = new Set([
-  "--help",
-  "-h",
-  "--model",
+  "--help", "-h",
+  "--model", "-m",
   "--temperature",
   "--max-tokens",
   "--top-p",
-  "--system",
-  "--user",
-  "--system-file",
-  "--user-file",
+  "--system", "-s",
+  "--prompt", "-p",
   "--var",
   "--image",
   "--json",
@@ -27,9 +31,7 @@ const valueFlags = new Set([
   "--max-tokens",
   "--top-p",
   "--system",
-  "--user",
-  "--system-file",
-  "--user-file",
+  "--prompt",
   "--var",
   "--image",
   "--output",
@@ -43,9 +45,8 @@ export interface ParsedCommandOptions {
   maxTokens?: string;
   topP?: string;
   system?: string;
-  user?: string;
-  systemFile?: string;
-  userFile?: string;
+  prompt?: string;
+  positionalArgs: string[];
   vars: string[];
   images?: string[];
   json: boolean;
@@ -66,17 +67,23 @@ function normalizeFlag(flag: string): string {
   return separatorIndex === -1 ? flag : flag.slice(0, separatorIndex);
 }
 
+function resolveFlag(rawFlag: string): string {
+  const base = normalizeFlag(rawFlag);
+  return flagAliases[base] ?? base;
+}
+
 function readFlagValue(
   args: string[],
   index: number,
-  flag: string,
+  rawArg: string,
+  canonicalFlag: string,
   usageText: string,
 ): { value: string; consumed: number } {
-  const inlineValueIndex = flag.indexOf("=");
+  const inlineValueIndex = rawArg.indexOf("=");
   if (inlineValueIndex !== -1) {
-    const value = flag.slice(inlineValueIndex + 1);
+    const value = rawArg.slice(inlineValueIndex + 1);
     if (!value) {
-      throw new CliUsageError(`Missing value for ${normalizeFlag(flag)}.`, usageText);
+      throw new CliUsageError(`Missing value for ${canonicalFlag}.`, usageText);
     }
 
     return { value, consumed: 0 };
@@ -84,7 +91,7 @@ function readFlagValue(
 
   const nextArg = args[index + 1];
   if (!nextArg || nextArg.startsWith("-")) {
-    throw new CliUsageError(`Missing value for ${flag}.`, usageText);
+    throw new CliUsageError(`Missing value for ${canonicalFlag}.`, usageText);
   }
 
   return { value: nextArg, consumed: 1 };
@@ -117,7 +124,7 @@ export function parseCliArgs(args: string[]): ParsedCli {
 
   const provider = validateProviderName(first);
   const usageText = commandHelpText(provider);
-  const options: ParsedCommandOptions = { vars: [], json: false };
+  const options: ParsedCommandOptions = { vars: [], json: false, positionalArgs: [] };
   const seenNonRepeatable = new Set<string>();
 
   for (let index = 1; index < args.length; index += 1) {
@@ -126,27 +133,28 @@ export function parseCliArgs(args: string[]): ParsedCli {
       continue;
     }
 
+    // Positional argument
     if (!rawArg.startsWith("-")) {
-      throw new CliUsageError(
-        `Unexpected argument "${rawArg}" for command "${provider}".`,
-        usageText,
-      );
+      options.positionalArgs.push(rawArg);
+      continue;
     }
 
-    const flag = normalizeFlag(rawArg);
-    if (!knownFlags.has(flag)) {
-      throw new CliUsageError(`Unknown option "${flag}" for command "${provider}".`, usageText);
+    const shortName = normalizeFlag(rawArg);
+    const flag = resolveFlag(rawArg);
+
+    if (!knownFlags.has(shortName)) {
+      throw new CliUsageError(`Unknown option "${shortName}" for command "${provider}".`, usageText);
     }
 
-    if (flag === "--help" || flag === "-h") {
+    if (flag === "--help" || shortName === "-h") {
       return { kind: "help", usage: usageText };
     }
 
     if (!repeatableFlags.has(flag) && seenNonRepeatable.has(flag)) {
-      throw new CliUsageError(`Option "${flag}" can only be provided once.`, usageText);
+      throw new CliUsageError(`Option "${shortName}" can only be provided once.`, usageText);
     }
 
-    if (booleanFlags.has(flag)) {
+    if (booleanFlags.has(shortName)) {
       if (flag === "--json") {
         options.json = true;
       }
@@ -155,10 +163,10 @@ export function parseCliArgs(args: string[]): ParsedCli {
     }
 
     if (!valueFlags.has(flag)) {
-      throw new CliUsageError(`Unsupported option "${flag}".`, usageText);
+      throw new CliUsageError(`Unsupported option "${shortName}".`, usageText);
     }
 
-    const { value, consumed } = readFlagValue(args, index, rawArg, usageText);
+    const { value, consumed } = readFlagValue(args, index, rawArg, flag, usageText);
     index += consumed;
 
     switch (flag) {
@@ -177,14 +185,8 @@ export function parseCliArgs(args: string[]): ParsedCli {
       case "--system":
         options.system = value;
         break;
-      case "--user":
-        options.user = value;
-        break;
-      case "--system-file":
-        options.systemFile = value;
-        break;
-      case "--user-file":
-        options.userFile = value;
+      case "--prompt":
+        options.prompt = value;
         break;
       case "--var":
         options.vars.push(value);
@@ -197,7 +199,7 @@ export function parseCliArgs(args: string[]): ParsedCli {
         options.output = value;
         break;
       default:
-        throw new CliUsageError(`Unsupported option "${flag}".`, usageText);
+        throw new CliUsageError(`Unsupported option "${shortName}".`, usageText);
     }
 
     if (!repeatableFlags.has(flag)) {

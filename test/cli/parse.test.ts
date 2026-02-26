@@ -18,7 +18,7 @@ describe("parseCliArgs", () => {
 
     expect(result.kind).toBe("help");
     if (result.kind === "help") {
-      expect(result.usage).toContain("Usage: text-gen openai [options]");
+      expect(result.usage).toContain("Usage: text-gen openai [prompt] [options]");
     }
   });
 
@@ -27,7 +27,7 @@ describe("parseCliArgs", () => {
     expect(() => parseCliArgs(["gemini", "--bogus"])).toThrow(
       'Unknown option "--bogus" for command "gemini".',
     );
-    expect(() => parseCliArgs(["gemini", "--bogus"])).toThrow("Usage: text-gen gemini [options]");
+    expect(() => parseCliArgs(["gemini", "--bogus"])).toThrow("Usage: text-gen gemini [prompt] [options]");
   });
 
   test("shows global usage for unknown global flag", () => {
@@ -38,7 +38,7 @@ describe("parseCliArgs", () => {
 
   test("fails with command usage when required flag value is missing", () => {
     expect(() => parseCliArgs(["openai", "--model"])).toThrow('Missing value for --model.');
-    expect(() => parseCliArgs(["openai", "--model"])).toThrow("Usage: text-gen openai [options]");
+    expect(() => parseCliArgs(["openai", "--model"])).toThrow("Usage: text-gen openai [prompt] [options]");
   });
 
   test("fails when inline flag value is empty", () => {
@@ -69,16 +69,76 @@ describe("parseCliArgs", () => {
         model: "gemini-2.5-flash",
         vars: ["a=1", "b=2"],
         json: false,
+        positionalArgs: [],
       },
     });
   });
 
-  test("fails on unexpected positional arguments for a provider command", () => {
-    expect(() => parseCliArgs(["claude", "--model", "claude-3-7-sonnet", "extra"])).toThrow(
-      'Unexpected argument "extra" for command "claude".',
-    );
-    expect(() => parseCliArgs(["claude", "--model", "claude-3-7-sonnet", "extra"])).toThrow(
-      "Usage: text-gen claude [options]",
+  test("collects positional arguments", () => {
+    const result = parseCliArgs(["claude", "say hello"]);
+
+    expect(result).toEqual({
+      kind: "run",
+      provider: "claude",
+      options: {
+        vars: [],
+        json: false,
+        positionalArgs: ["say hello"],
+      },
+    });
+  });
+
+  test("collects multiple positional arguments", () => {
+    const result = parseCliArgs(["openai", "--model", "gpt-4o-mini", "hello", "world"]);
+
+    expect(result).toEqual({
+      kind: "run",
+      provider: "openai",
+      options: {
+        model: "gpt-4o-mini",
+        vars: [],
+        json: false,
+        positionalArgs: ["hello", "world"],
+      },
+    });
+  });
+
+  test("resolves short flag aliases", () => {
+    const result = parseCliArgs(["claude", "-m", "claude-3-7-sonnet", "-s", "sys", "-p", "hello"]);
+
+    expect(result).toEqual({
+      kind: "run",
+      provider: "claude",
+      options: {
+        model: "claude-3-7-sonnet",
+        system: "sys",
+        prompt: "hello",
+        vars: [],
+        json: false,
+        positionalArgs: [],
+      },
+    });
+  });
+
+  test("resolves inline value with alias (-m=id)", () => {
+    const result = parseCliArgs(["openai", "-m=gpt-4o-mini", "-p=hi"]);
+
+    expect(result).toEqual({
+      kind: "run",
+      provider: "openai",
+      options: {
+        model: "gpt-4o-mini",
+        prompt: "hi",
+        vars: [],
+        json: false,
+        positionalArgs: [],
+      },
+    });
+  });
+
+  test("rejects duplicate alias as same flag", () => {
+    expect(() => parseCliArgs(["openai", "--model", "gpt-4o-mini", "-m", "gpt-4o"])).toThrow(
+      'Option "-m" can only be provided once.',
     );
   });
 });

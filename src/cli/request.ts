@@ -6,7 +6,6 @@ import { DEFAULT_MODEL_BY_PROVIDER } from "./default-models";
 import { findUnresolvedVariables, interpolateTemplate, parseVarPair } from "./template";
 
 export interface RequestResolvers {
-  readFile(path: string): Promise<string>;
   readBinaryFile?(path: string): Promise<Uint8Array<ArrayBuffer>>;
   readStdin(): Promise<string>;
 }
@@ -26,34 +25,6 @@ function getMimeType(filePath: string): string {
     bmp: "image/bmp",
   };
   return mimeTypes[ext] ?? "application/octet-stream";
-}
-
-async function resolvePromptField(
-  fieldName: "system" | "user",
-  textValue: string | undefined,
-  filePath: string | undefined,
-  readFile: (path: string) => Promise<string>,
-): Promise<string | undefined> {
-  if (textValue !== undefined && filePath !== undefined) {
-    throw new CliInputError(
-      `Conflicting input for ${fieldName} prompt: provide either --${fieldName} or --${fieldName}-file, not both.`,
-    );
-  }
-
-  if (textValue !== undefined) {
-    return textValue;
-  }
-
-  if (filePath === undefined) {
-    return undefined;
-  }
-
-  try {
-    return await readFile(filePath);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    throw new CliInputError(`Failed to read ${fieldName} prompt file "${filePath}": ${message}`);
-  }
 }
 
 function toNonEmpty(value: string | undefined): string | undefined {
@@ -98,14 +69,14 @@ function parseVariables(inputs: string[]): Record<string, string> {
   return variables;
 }
 
-function validateNoUnresolved(fieldName: "system" | "user", content: string): void {
+function validateNoUnresolved(fieldName: "system" | "prompt", content: string): void {
   const unresolved = findUnresolvedVariables(content);
   if (unresolved.length === 0) {
     return;
   }
 
   throw new CliInputError(
-    `Unresolved template variables in ${fieldName} prompt: ${unresolved
+    `Unresolved template variables in ${fieldName}: ${unresolved
       .map((key) => `{{${key}}}`)
       .join(", ")}. Provide values via --var key=value.`,
   );
@@ -118,25 +89,29 @@ export async function buildGenerateRequest(
 ): Promise<CoreGenerateRequest> {
   const model = toNonEmpty(options.model) ?? DEFAULT_MODEL_BY_PROVIDER[provider];
 
-  const systemRaw = await resolvePromptField("system", options.system, options.systemFile, resolvers.readFile);
-  let userRaw = await resolvePromptField("user", options.user, options.userFile, resolvers.readFile);
+  // Prompt resolution: --prompt/-p > positional args > stdin
+  let promptRaw = options.prompt;
 
-  if (userRaw === undefined) {
-    userRaw = await resolvers.readStdin();
+  if (promptRaw === undefined && options.positionalArgs.length > 0) {
+    promptRaw = options.positionalArgs.join(" ");
   }
 
-  const userBase = toNonEmpty(userRaw);
-  if (!userBase) {
+  if (promptRaw === undefined) {
+    promptRaw = await resolvers.readStdin();
+  }
+
+  const promptBase = toNonEmpty(promptRaw);
+  if (!promptBase) {
     throw new CliInputError(
-      "Missing user prompt. Provide --user, --user-file, or pipe content via stdin (example: echo \"Hello\" | text-gen openai ...).",
+      'Missing prompt. Provide --prompt/-p, a positional argument, or pipe via stdin (example: echo "Hello" | text-gen claude ...).',
     );
   }
 
   const variables = parseVariables(options.vars);
-  const user = interpolateTemplate(userBase, variables);
-  validateNoUnresolved("user", user);
+  const prompt = interpolateTemplate(promptBase, variables);
+  validateNoUnresolved("prompt", prompt);
 
-  const systemBase = toNonEmpty(systemRaw);
+  const systemBase = toNonEmpty(options.system);
   const system = systemBase ? interpolateTemplate(systemBase, variables) : undefined;
   if (system) {
     validateNoUnresolved("system", system);
@@ -165,7 +140,7 @@ export async function buildGenerateRequest(
   return {
     provider,
     prompt: {
-      user,
+      user: prompt,
       ...(system ? { system } : {}),
       ...(images.length > 0 ? { images } : {}),
     },
