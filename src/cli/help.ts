@@ -9,12 +9,33 @@ export function globalHelpText(): string {
     "",
     "Commands:",
     `  ${providerList}            Generate text with a provider`,
+    "  keys                       Manage API keys",
     "",
     "Global options:",
     "  -h, --help                 Show global help",
     "  -v, --version              Show CLI version",
     "",
     `Run "text-gen <${providerList}> --help" for command usage.`,
+    `Run "text-gen keys --help" for key management usage.`,
+  ].join("\n");
+}
+
+export function keysHelpText(): string {
+  return [
+    "Usage: text-gen keys [action] [provider] [value]",
+    "",
+    "Actions:",
+    "  list                       List all configured API keys (default)",
+    "  set <provider> [value]     Set API key (reads from stdin if value omitted)",
+    "  get <provider>             Print the stored key for a provider",
+    "  delete <provider>          Remove stored key for a provider",
+    "",
+    "Providers:",
+    "  openai                     OPENAI_API_KEY",
+    "  gemini                     GEMINI_API_KEY",
+    "  claude                     ANTHROPIC_API_KEY",
+    "",
+    `Config file: ~/.config/text-gen/config.json`,
   ].join("\n");
 }
 

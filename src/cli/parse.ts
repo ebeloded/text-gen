@@ -1,6 +1,6 @@
 import { providerNames, validateProviderName, type ProviderName } from "../shared";
 import { CliUsageError } from "./errors";
-import { commandHelpText, globalHelpText } from "./help";
+import { commandHelpText, globalHelpText, keysHelpText } from "./help";
 
 // Short aliases mapped to their canonical long-form flags
 const flagAliases: Record<string, string> = {
@@ -60,7 +60,8 @@ export type ParsedCli =
       kind: "run";
       provider: ProviderName;
       options: ParsedCommandOptions;
-    };
+    }
+  | { kind: "keys"; action: "list" | "set" | "get" | "delete"; provider?: string; value?: string };
 
 function normalizeFlag(flag: string): string {
   const separatorIndex = flag.indexOf("=");
@@ -115,9 +116,13 @@ export function parseCliArgs(args: string[]): ParsedCli {
     throw new CliUsageError("Expected a provider command.", globalHelpText());
   }
 
+  if (first === "keys") {
+    return parseKeysArgs(args.slice(1));
+  }
+
   if (!(providerNames as readonly string[]).includes(first)) {
     throw new CliUsageError(
-      `Unknown command "${first}". Expected one of: ${providerNames.join(", ")}.`,
+      `Unknown command "${first}". Expected one of: keys, ${providerNames.join(", ")}.`,
       globalHelpText(),
     );
   }
@@ -208,4 +213,50 @@ export function parseCliArgs(args: string[]): ParsedCli {
   }
 
   return { kind: "run", provider, options };
+}
+
+function parseKeysArgs(args: string[]): ParsedCli {
+  const usageText = keysHelpText();
+
+  if (args.length === 0 || args[0] === "--help" || args[0] === "-h") {
+    if (args.length === 0) {
+      return { kind: "keys", action: "list" };
+    }
+    return { kind: "help", usage: usageText };
+  }
+
+  const action = args[0];
+  if (action !== "list" && action !== "set" && action !== "get" && action !== "delete") {
+    throw new CliUsageError(
+      `Unknown keys action "${action}". Expected one of: list, set, get, delete.`,
+      usageText,
+    );
+  }
+
+  if (action === "list") {
+    return { kind: "keys", action: "list" };
+  }
+
+  const provider = args[1];
+  if (!provider) {
+    throw new CliUsageError(`Missing provider for "keys ${action}".`, usageText);
+  }
+
+  if (!(providerNames as readonly string[]).includes(provider)) {
+    throw new CliUsageError(
+      `Unknown provider "${provider}". Expected one of: ${providerNames.join(", ")}.`,
+      usageText,
+    );
+  }
+
+  if (action === "get" || action === "delete") {
+    return { kind: "keys", action, provider };
+  }
+
+  // action === "set"
+  const value = args[2];
+  if (value !== undefined) {
+    return { kind: "keys", action: "set", provider, value };
+  }
+  return { kind: "keys", action: "set", provider };
 }

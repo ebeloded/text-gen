@@ -34,7 +34,46 @@ bun run build
 
 ## API Keys
 
-Set provider keys in your shell environment:
+### Config file
+
+Keys are stored in `~/.config/text-gen/config.json`:
+
+```json
+{
+  "OPENAI_API_KEY": "sk-...",
+  "GEMINI_API_KEY": "AIza...",
+  "ANTHROPIC_API_KEY": "sk-ant-..."
+}
+```
+
+### API Key Management
+
+Use `text-gen keys` to manage stored keys:
+
+```bash
+text-gen keys                          # List all configured keys
+text-gen keys list                     # Same as above
+text-gen keys set openai sk-...        # Store a key
+text-gen keys set gemini               # Read key from stdin
+text-gen keys get claude               # Print stored key
+text-gen keys delete openai            # Remove stored key
+```
+
+Pipe a key via stdin:
+
+```bash
+echo "sk-..." | text-gen keys set openai
+```
+
+Provider to env var mapping:
+
+- `openai`: `OPENAI_API_KEY`
+- `gemini`: `GEMINI_API_KEY`
+- `claude`: `ANTHROPIC_API_KEY`
+
+### Environment variable fallback
+
+Keys can also be set in your shell environment:
 
 ```bash
 export OPENAI_API_KEY="your_openai_key"
@@ -44,11 +83,7 @@ export GOOGLE_API_KEY="your_google_key"
 export ANTHROPIC_API_KEY="your_anthropic_key"
 ```
 
-Provider key resolution:
-
-- `openai`: `OPENAI_API_KEY`
-- `gemini`: `GEMINI_API_KEY` or `GOOGLE_API_KEY`
-- `claude`: `ANTHROPIC_API_KEY`
+Priority: local `.text-gen.json` > `~/.config/text-gen/config.json` > environment variables.
 
 ## Command Reference
 

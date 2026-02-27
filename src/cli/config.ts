@@ -20,7 +20,7 @@ export async function loadEnvFromConfig(readFile?: ReadFileFn): Promise<ConfigRe
   const home = process.env.HOME ?? "";
 
   const [homeConfig, localConfig] = await Promise.all([
-    tryReadJson(`${home}/.text-gen.json`, rf),
+    tryReadJson(`${home}/.config/text-gen/config.json`, rf),
     tryReadJson(".text-gen.json", rf),
   ]);
 
